@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0B0E11" />
+  <title>Trade Terminal Demo</title>
+
+  <!-- Telegram WebApp SDK -->
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Lightweight Charts -->
+  <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
+
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body class="text-white">
+
+  <!-- ============ HEADER ============ -->
+  <header id="app-header" class="sticky top-0 z-30 bg-[#0B0E11]/95 backdrop-blur border-b border-[#2B3139]">
+    <!-- Instrument selector -->
+    <div class="px-3 pt-2 pb-1 flex items-center gap-2">
+      <button id="symbol-btn" class="flex-1 flex items-center gap-2 bg-[#161A1E] hover:bg-[#1c2128] border border-[#2B3139] rounded-lg px-3 py-2">
+        <span id="symbol-name" class="font-semibold text-sm">BTC/USDT</span>
+        <span id="symbol-price" class="ml-auto font-mono text-sm tabular-nums">0.00</span>
+        <span id="symbol-change" class="text-xs font-mono tabular-nums text-[#0ECB81]">0.00%</span>
+        <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+      </button>
+      <span class="badge-demo">DEMO</span>
+    </div>
+
+    <!-- Portfolio strip -->
+    <div class="px-3 py-1.5 grid grid-cols-3 gap-2 text-center border-t border-[#2B3139]">
+      <div>
+        <div class="text-[10px] uppercase text-gray-500">Оценка портфеля</div>
+        <div id="header-equity" class="font-mono text-xs tabular-nums text-[#0ECB81]">$0.00</div>
+      </div>
+      <div>
+        <div class="text-[10px] uppercase text-gray-500">Свободно</div>
+        <div id="header-free" class="font-mono text-xs tabular-nums text-gray-300">$0.00</div>
+      </div>
+      <div>
+        <div class="text-[10px] uppercase text-gray-500">Плавающий PnL</div>
+        <div id="header-pnl" class="font-mono text-xs tabular-nums">$0.00</div>
+      </div>
+    </div>
+
+    <!-- Action buttons -->
+    <div class="px-3 py-1.5 flex gap-2 border-t border-[#2B3139]">
+      <button id="btn-alert" class="flex-1 flex items-center justify-center gap-1.5 bg-[#161A1E] hover:bg-[#1c2128] border border-[#2B3139] rounded-lg py-1.5 text-xs">
+        🔔 <span>Алерт</span>
+      </button>
+      <button id="btn-spec" class="flex-1 flex items-center justify-center gap-1.5 bg-[#161A1E] hover:bg-[#1c2128] border border-[#2B3139] rounded-lg py-1.5 text-xs">
+        ℹ️ <span>Спецификация</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ============ MAIN ============ -->
+  <main id="main-content" class="pb-20">
+
+    <!-- ========== TAB 1: TERMINAL ========== -->
+    <section id="tab-terminal" class="tab-panel">
+      <!-- Chart container -->
+      <div class="relative bg-[#161A1E]">
+        <div class="flex items-center gap-1 px-2 py-1.5 border-b border-[#2B3139] overflow-x-auto">
+          <div class="flex gap-1 mr-2">
+            <button data-tf="1m" class="tf-btn tf-active">1m</button>
+            <button data-tf="5m" class="tf-btn">5m</button>
+            <button data-tf="15m" class="tf-btn">15m</button>
+            <button data-tf="1h" class="tf-btn">1H</button>
+            <button data-tf="4h" class="tf-btn">4H</button>
+          </div>
+          <div class="flex gap-1 ml-auto">
+            <button id="toggle-ema" class="ind-btn">EMA 20</button>
+            <button id="toggle-vol" class="ind-btn ind-active">Volume</button>
+          </div>
+        </div>
+        <div id="chart-ohlc" class="absolute top-9 left-2 z-10 text-[10px] font-mono text-gray-400 tabular-nums pointer-events-none hidden md:block"></div>
+        <div id="chart" class="h-[280px] w-full"></div>
+      </div>
+
+      <!-- Order Book -->
+      <div class="bg-[#161A1E] border-t border-[#2B3139]">
+        <div class="flex items-center justify-between px-3 py-1.5 border-b border-[#2B3139]">
+          <div class="text-xs font-semibold">Стакан</div>
+          <div id="ob-spread" class="text-[10px] text-gray-500 font-mono">Spread: 0.00</div>
+        </div>
+        <div id="orderbook" class="text-[11px] font-mono tabular-nums"></div>
+      </div>
+
+      <!-- Order Ticket -->
+      <div class="bg-[#161A1E] border-t border-[#2B3139] p-3">
+        <div class="flex gap-1 mb-2">
+          <button id="otype-market" class="otype-btn otype-active flex-1">Рыночная</button>
+          <button id="otype-limit" class="otype-btn flex-1">Лимитная</button>
+        </div>
+
+        <!-- Limit price -->
+        <div id="limit-price-row" class="hidden mb-2">
+          <label class="text-[10px] text-gray-500 uppercase">Цена</label>
+          <input id="limit-price" type="number" step="0.01" class="input-field w-full mt-0.5" placeholder="0.00" />
+        </div>
+
+        <!-- Amount -->
+        <div class="grid grid-cols-2 gap-2 mb-2">
+          <div>
+            <label class="text-[10px] text-gray-500 uppercase">Сумма $</label>
+            <input id="amount-usd" type="number" step="0.01" class="input-field w-full mt-0.5" placeholder="0.00" />
+          </div>
+          <div>
+            <label class="text-[10px] text-gray-500 uppercase">Кол-во</label>
+            <input id="amount-qty" type="number" step="0.0001" class="input-field w-full mt-0.5" placeholder="0.00" />
+          </div>
+        </div>
+
+        <!-- Quick buttons -->
+        <div class="grid grid-cols-4 gap-1 mb-2">
+          <button class="qty-btn" data-pct="10">10%</button>
+          <button class="qty-btn" data-pct="25">25%</button>
+          <button class="qty-btn" data-pct="50">50%</button>
+          <button class="qty-btn" data-pct="100">100%</button>
+        </div>
+
+        <!-- Leverage slider -->
+        <div class="mb-2">
+          <div class="flex justify-between text-[10px] text-gray-500 uppercase mb-1">
+            <span>Плечо</span>
+            <span id="leverage-val" class="text-[#0ECB81] font-mono font-semibold">10x</span>
+          </div>
+          <input id="leverage" type="range" min="1" max="20" value="10" class="w-full accent-[#0ECB81]" />
+        </div>
+
+        <!-- TP/SL -->
+        <div class="grid grid-cols-2 gap-2 mb-2">
+          <div>
+            <label class="text-[10px] text-gray-500 uppercase">Take Profit</label>
+            <input id="tp-input" type="number" step="0.01" class="input-field w-full mt-0.5" placeholder="0.00" />
+          </div>
+          <div>
+            <label class="text-[10px] text-gray-500 uppercase">Stop Loss</label>
+            <input id="sl-input" type="number" step="0.01" class="input-field w-full mt-0.5" placeholder="0.00" />
+          </div>
+        </div>
+
+        <!-- Precalc -->
+        <div class="grid grid-cols-3 gap-2 text-[10px] mb-2 bg-[#0B0E11] rounded p-2">
+          <div>
+            <div class="text-gray-500">Маржа</div>
+            <div id="precalc-margin" class="font-mono tabular-nums">$0.00</div>
+          </div>
+          <div>
+            <div class="text-gray-500">Комиссия</div>
+            <div id="precalc-fee" class="font-mono tabular-nums">$0.00</div>
+          </div>
+          <div>
+            <div class="text-gray-500">Ликвидация</div>
+            <div id="precalc-liq" class="font-mono tabular-nums text-[#F6465D]">0.00</div>
+          </div>
+        </div>
+
+        <!-- Buy/Sell -->
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btn-buy" class="action-btn bg-[#0ECB81] hover:bg-[#0bb171] text-black font-bold py-2.5 rounded-lg text-sm">КУПИТЬ / LONG</button>
+          <button id="btn-sell" class="action-btn bg-[#F6465D] hover:bg-[#dd4055] text-white font-bold py-2.5 rounded-lg text-sm">ПРОДАТЬ / SHORT</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== TAB 2: PORTFOLIO ========== -->
+    <section id="tab-portfolio" class="tab-panel hidden">
+      <!-- Equity curve -->
+      <div class="bg-[#161A1E] p-3 border-b border-[#2B3139]">
+        <div class="flex justify-between items-center mb-2">
+          <div class="text-xs font-semibold">Кривая доходности</div>
+          <div id="equity-return" class="text-xs font-mono tabular-nums">+0.00%</div>
+        </div>
+        <div id="equity-chart" class="h-[120px] w-full"></div>
+      </div>
+
+      <!-- Capital structure -->
+      <div class="bg-[#161A1E] p-3 border-b border-[#2B3139]">
+        <div class="flex justify-between text-[10px] text-gray-500 uppercase mb-1">
+          <span>Структура капитала</span>
+          <span id="margin-level-text">Margin Level: —</span>
+        </div>
+        <div class="w-full h-2 rounded-full bg-[#2B3139] overflow-hidden">
+          <div id="margin-bar" class="h-full bg-[#0ECB81] transition-all" style="width:0%"></div>
+        </div>
+        <div class="flex justify-between text-[10px] mt-1 font-mono tabular-nums">
+          <span id="cap-free" class="text-[#0ECB81]">Free: $0.00</span>
+          <span id="cap-used" class="text-[#F6465D]">Used: $0.00</span>
+        </div>
+      </div>
+
+      <!-- Sub-tabs -->
+      <div class="flex border-b border-[#2B3139] bg-[#161A1E]">
+        <button data-subtab="positions" class="subtab-btn subtab-active flex-1 py-2 text-xs">Позиции (<span id="pos-count">0</span>)</button>
+        <button data-subtab="orders" class="subtab-btn flex-1 py-2 text-xs">Заявки (<span id="ord-count">0</span>)</button>
+        <button data-subtab="history" class="subtab-btn flex-1 py-2 text-xs">История</button>
+      </div>
+
+      <div id="subtab-positions" class="subtab-panel p-2 space-y-2"></div>
+      <div id="subtab-orders" class="subtab-panel hidden p-2 space-y-2"></div>
+      <div id="subtab-history" class="subtab-panel hidden p-2 space-y-2"></div>
+    </section>
+
+    <!-- ========== TAB 3: PROFILE ========== -->
+    <section id="tab-profile" class="tab-panel hidden">
+      <!-- Profile card -->
+      <div class="bg-[#161A1E] p-4 border-b border-[#2B3139]">
+        <div class="flex items-center gap-3">
+          <div id="user-avatar" class="w-14 h-14 rounded-full bg-[#0ECB81]/20 flex items-center justify-center text-xl font-bold text-[#0ECB81] overflow-hidden">DT</div>
+          <div class="flex-1 min-w-0">
+            <div id="user-name" class="font-semibold truncate">Demo Trader</div>
+            <div id="user-username" class="text-xs text-gray-500 truncate">@demo</div>
+            <div id="account-number" class="text-[10px] font-mono text-gray-400 mt-1">BRK-749201-DEMO</div>
+          </div>
+          <div class="text-right">
+            <div class="text-[10px] text-gray-500 uppercase">Тариф</div>
+            <div class="text-xs font-semibold text-[#0ECB81]">Трейдер Pro</div>
+            <div class="text-[9px] text-gray-500">Demo</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- KYC -->
+      <div class="bg-[#161A1E] p-3 border-b border-[#2B3139]">
+        <div class="text-xs font-semibold mb-2">Верификация (KYC)</div>
+        <div class="space-y-1.5 text-[11px]">
+          <div class="flex justify-between items-center"><span>1. Профиль Telegram</span><span class="text-[#0ECB81]">Подтвержден ✓</span></div>
+          <div class="flex justify-between items-center"><span>2. Паспорт и селфи</span><span class="text-gray-500">Не требуется для Demo</span></div>
+          <div class="flex justify-between items-center"><span>3. Квалифицированный инвестор</span><span class="text-gray-500">Недоступно</span></div>
+        </div>
+        <button disabled class="w-full mt-2 bg-[#2B3139] opacity-40 cursor-not-allowed rounded-lg py-2 text-xs flex items-center justify-center gap-1">🔒 Пройти верификацию (KYC)</button>
+        <div class="text-[9px] text-center text-gray-500 mt-1">Только для реального счета</div>
+      </div>
+
+      <!-- Financial ops -->
+      <div class="bg-[#161A1E] p-3 border-b border-[#2B3139]">
+        <div class="text-xs font-semibold mb-2">Финансовые операции</div>
+        <div class="grid grid-cols-2 gap-1.5">
+          <button disabled class="fin-btn">🔒 Пополнить счет</button>
+          <button disabled class="fin-btn">🔒 Вывести средства</button>
+          <button disabled class="fin-btn">🔒 Перевод между счетами</button>
+          <button disabled class="fin-btn">🔒 Открыть ИИС</button>
+          <button disabled class="fin-btn col-span-2">🔒 Брокерский отчет и налоги</button>
+        </div>
+        <div class="text-[9px] text-center text-gray-500 mt-1">Недоступно в Demo</div>
+        <button id="btn-reset" class="w-full mt-2 bg-[#F6465D]/10 hover:bg-[#F6465D]/20 border border-[#F6465D]/40 text-[#F6465D] rounded-lg py-2 text-xs font-semibold">🔄 Сбросить демо-счет до $10,000</button>
+      </div>
+
+      <!-- Support -->
+      <div class="bg-[#161A1E] p-3 border-b border-[#2B3139]">
+        <div class="flex items-center justify-between mb-2">
+          <div class="text-xs font-semibold">Статус систем</div>
+          <div class="flex items-center gap-1 text-[10px]"><span class="w-1.5 h-1.5 rounded-full bg-[#0ECB81] animate-pulse"></span>Online • <span id="latency">15</span> ms</div>
+        </div>
+        <div class="text-[10px] text-gray-500 mb-2">Market Data Gateway: <span class="text-[#0ECB81]">Online</span></div>
+
+        <div class="text-xs font-semibold mb-1.5">FAQ</div>
+        <div class="space-y-1 text-[11px]">
+          <details class="faq-item"><summary>Что такое маржа?</summary><p>Маржа — залог под позицию, рассчитывается как (Цена входа × Кол-во) / Плечо.</p></details>
+          <details class="faq-item"><summary>Когда происходит ликвидация?</summary><p>При уровне маржи ≤ 100% (Equity / Used Margin × 100%).</p></details>
+          <details class="faq-item"><summary>Как работают лимитные ордера?</summary><p>Исполняются при касании указанной цены, после чего становятся позициями.</p></details>
+          <details class="faq-item"><summary>Что такое ценовой алерт?</summary><p>Звуковое и визуальное уведомление при достижении ценой заданного уровня.</p></details>
+        </div>
+
+        <div class="grid grid-cols-2 gap-1.5 mt-2">
+          <button id="btn-support" class="bg-[#0ECB81] text-black text-xs font-semibold rounded-lg py-2">Написать в поддержку 24/7</button>
+          <button id="btn-diagnostics" class="bg-[#161A1E] border border-[#2B3139] text-xs rounded-lg py-2">Скопировать диагностику</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ============ BOTTOM NAV ============ -->
+  <nav class="fixed bottom-0 left-0 right-0 z-30 bg-[#161A1E] border-t border-[#2B3139] grid grid-cols-3">
+    <button class="nav-btn nav-active" data-tab="terminal">
+      <svg class="w-5 h-5 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+      <span>Терминал</span>
+    </button>
+    <button class="nav-btn" data-tab="portfolio">
+      <svg class="w-5 h-5 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+      <span>Портфель</span>
+    </button>
+    <button class="nav-btn" data-tab="profile">
+      <svg class="w-5 h-5 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+      <span>Кабинет</span>
+    </button>
+  </nav>
+
+  <!-- ============ MODALS ============ -->
+  <!-- Symbol picker -->
+  <div id="modal-symbol" class="modal hidden">
+    <div class="modal-content">
+      <div class="flex items-center justify-between mb-2">
+        <div class="font-semibold">Выбор инструмента</div>
+        <button class="close-modal text-gray-500">✕</button>
+      </div>
+      <input id="symbol-search" type="text" placeholder="Поиск..." class="input-field w-full mb-2" />
+      <div class="flex gap-1 mb-2 overflow-x-auto" id="symbol-categories">
+        <button class="cat-btn cat-active" data-cat="all">Все</button>
+        <button class="cat-btn" data-cat="crypto">Крипто</button>
+        <button class="cat-btn" data-cat="stocks">Акции</button>
+        <button class="cat-btn" data-cat="fx">Валюта и Сырье</button>
+      </div>
+      <div id="symbol-list" class="max-h-[50vh] overflow-y-auto space-y-1"></div>
+    </div>
+  </div>
+
+  <!-- Alert modal -->
+  <div id="modal-alert" class="modal hidden">
+    <div class="modal-content">
+      <div class="flex items-center justify-between mb-2">
+        <div class="font-semibold">Алерт цены</div>
+        <button class="close-modal text-gray-500">✕</button>
+      </div>
+      <div class="text-xs text-gray-500 mb-2">Уведомим при достижении уровня <span id="alert-symbol" class="text-white font-semibold"></span></div>
+      <input id="alert-price" type="number" step="0.01" class="input-field w-full mb-2" placeholder="Цена" />
+      <button id="btn-alert-save" class="w-full bg-[#0ECB81] text-black font-semibold rounded-lg py-2">Установить</button>
+    </div>
+  </div>
+
+  <!-- Spec modal -->
+  <div id="modal-spec" class="modal hidden">
+    <div class="modal-content">
+      <div class="flex items-center justify-between mb-2">
+        <div class="font-semibold">Спецификация</div>
+        <button class="close-modal text-gray-500">✕</button>
+      </div>
+      <div id="spec-content" class="text-xs space-y-1.5"></div>
+    </div>
+  </div>
+
+  <!-- Reset confirm -->
+  <div id="modal-reset" class="modal hidden">
+    <div class="modal-content">
+      <div class="font-semibold mb-2">Сбросить демо-счет?</div>
+      <div class="text-xs text-gray-500 mb-3">Все позиции и ордера будут закрыты, баланс восстановлен до $10,000.</div>
+      <div class="grid grid-cols-2 gap-2">
+        <button class="close-modal bg-[#2B3139] rounded-lg py-2 text-sm">Отмена</button>
+        <button id="btn-reset-confirm" class="bg-[#F6465D] text-white font-semibold rounded-lg py-2 text-sm">Сбросить</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit TP/SL modal -->
+  <div id="modal-tpsl" class="modal hidden">
+    <div class="modal-content">
+      <div class="flex items-center justify-between mb-2">
+        <div class="font-semibold">Изменить TP/SL</div>
+        <button class="close-modal text-gray-500">✕</button>
+      </div>
+      <input type="hidden" id="tpsl-pos-id" />
+      <label class="text-[10px] text-gray-500 uppercase">Take Profit</label>
+      <input id="tpsl-tp" type="number" step="0.01" class="input-field w-full mt-0.5 mb-2" />
+      <label class="text-[10px] text-gray-500 uppercase">Stop Loss</label>
+      <input id="tpsl-sl" type="number" step="0.01" class="input-field w-full mt-0.5 mb-3" />
+      <div class="grid grid-cols-2 gap-2">
+        <button class="close-modal bg-[#2B3139] rounded-lg py-2 text-sm">Отмена</button>
+        <button id="btn-tpsl-save" class="bg-[#0ECB81] text-black font-semibold rounded-lg py-2 text-sm">Сохранить</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast container -->
+  <div id="toast-container" class="fixed top-16 left-1/2 -translate-x-1/2 z-[60] space-y-1.5 pointer-events-none"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
